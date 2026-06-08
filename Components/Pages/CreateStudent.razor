@@ -1,0 +1,76 @@
+@page "/students/create"
+@inject Tutorial10.Services.StudentsApiClient ApiClient
+@inject NavigationManager NavigationManager
+
+<PageTitle>Create student</PageTitle>
+
+<h1>Create student</h1>
+
+<ErrorBoundary>
+    <ChildContent>
+        @if (_hasError)
+        {
+            <ApiError Message="Unable to create the student. Please try again later." />
+        }
+
+        <div class="card p-4">
+            <EditForm Model="_newStudent" OnValidSubmit="HandleValidSubmit" FormName="CreateStudentForm">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Index number</label>
+                    <InputText @bind-Value="_newStudent.IndexNumber" class="form-control" />
+                    <ValidationMessage For="() => _newStudent.IndexNumber" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">First name</label>
+                    <InputText @bind-Value="_newStudent.FirstName" class="form-control" />
+                    <ValidationMessage For="() => _newStudent.FirstName" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Last name</label>
+                    <InputText @bind-Value="_newStudent.LastName" class="form-control" />
+                    <ValidationMessage For="() => _newStudent.LastName" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText @bind-Value="_newStudent.Email" class="form-control" />
+                    <ValidationMessage For="() => _newStudent.Email" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Semester (1-8)</label>
+                    <InputNumber @bind-Value="_newStudent.Semester" class="form-control" />
+                    <ValidationMessage For="() => _newStudent.Semester" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-success">Create</button>
+            </EditForm>
+        </div>
+    </ChildContent>
+    <ErrorContent>
+        <div class="alert alert-danger">Something went wrong while rendering the form.</div>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    private StudentDto _newStudent = new();
+    private bool _hasError;
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            var created = await ApiClient.CreateStudentAsync(_newStudent);
+            NavigationManager.NavigateTo($"/students/{created.Id}");
+        }
+        catch
+        {
+            _hasError = true;
+        }
+    }
+}

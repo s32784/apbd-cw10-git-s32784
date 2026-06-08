@@ -1,0 +1,183 @@
+@page "/students/{id:int}"
+@inject Tutorial10.Services.StudentsApiClient ApiClient
+@inject IJSRuntime JsRuntime
+@implements IAsyncDisposable
+
+<PageTitle>Student details</PageTitle>
+
+<h1>Student details</h1>
+
+<ErrorBoundary>
+    <ChildContent>
+        @if (_hasError)
+        {
+            <ApiError Message="Unable to load this student. Please try again later." />
+        }
+        else if (_notFound)
+        {
+            <div class="alert alert-warning">Student not found.</div>
+        }
+        else if (_student is null)
+        {
+            <LoadingPanel />
+        }
+        else
+        {
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">@_student.FirstName @_student.LastName</h5>
+                    <p class="card-text"><strong>Index:</strong> @_student.IndexNumber</p>
+                    <p class="card-text"><strong>Semester:</strong> @_student.Semester</p>
+                    <p class="card-text">
+                        <strong>Email:</strong> @_student.Email
+                        <button class="btn btn-sm btn-light ms-2" @onclick="CopyEmailToClipboard">Copy email</button>
+                    </p>
+                </div>
+            </div>
+
+            <h4>Assigned courses</h4>
+            @if (_assignedCourses is null)
+            {
+                <p>Loading courses...</p>
+            }
+            else if (_assignedCourses.Count == 0)
+            {
+                <p class="text-muted">No courses assigned yet.</p>
+            }
+            else
+            {
+                <ul class="list-group mb-4">
+                    @foreach (var course in _assignedCourses)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            @course.Name
+                            <span class="badge bg-secondary">@course.Ects ECTS</span>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <div class="card p-3 bg-light">
+                <h5>Assign a course</h5>
+                <EditForm Model="_assignModel" OnValidSubmit="HandleCourseAssignment" FormName="AssignCourseForm">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Course</label>
+                        <InputSelect @bind-Value="_assignModel.CourseId" class="form-select">
+                            <option value="0">-- Select a course --</option>
+                            @foreach (var course in _availableCourses)
+                            {
+                                <option value="@course.Id">@course.Name (@course.Ects ECTS)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" disabled="@(_assignModel.CourseId == 0)">Assign course</button>
+                </EditForm>
+            </div>
+        }
+    </ChildContent>
+    <ErrorContent>
+        <div class="alert alert-danger">Something went wrong while rendering the student details.</div>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private StudentDto? _student;
+    private List<CourseDto> _availableCourses = new();
+    private List<CourseDto>? _assignedCourses;
+    private AssignCourseModel _assignModel = new();
+    private IJSObjectReference? _jsModule;
+    private bool _hasError;
+    private bool _notFound;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _availableCourses = await ApiClient.GetCoursesAsync();
+        }
+        catch
+        {
+            _hasError = true;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _hasError = false;
+        _notFound = false;
+        _student = null;
+        _assignedCourses = null;
+
+        try
+        {
+            _student = await ApiClient.GetStudentByIdAsync(Id);
+            if (_student is null)
+            {
+                _notFound = true;
+            }
+            else
+            {
+                await LoadAssignedCourses();
+            }
+        }
+        catch
+        {
+            _hasError = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _jsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/clipboard.js");
+        }
+    }
+
+    private async Task LoadAssignedCourses()
+    {
+        _assignedCourses = await ApiClient.GetAssignedCoursesAsync(Id);
+    }
+
+    private async Task HandleCourseAssignment()
+    {
+        if (_assignModel.CourseId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await ApiClient.AssignCourseAsync(Id, _assignModel.CourseId);
+            await LoadAssignedCourses();
+            _assignModel = new AssignCourseModel();
+        }
+        catch
+        {
+            _hasError = true;
+        }
+    }
+
+    private async Task CopyEmailToClipboard()
+    {
+        if (_jsModule is not null && _student is not null)
+        {
+            await _jsModule.InvokeVoidAsync("copyToClipboard", _student.Email);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_jsModule is not null)
+        {
+            await _jsModule.DisposeAsync();
+        }
+    }
+}

@@ -1,0 +1,75 @@
+@page "/"
+@page "/students"
+@inject Tutorial10.Services.StudentsApiClient ApiClient
+@inject Tutorial10.Services.StateContainer StateContainer
+
+<PageTitle>Students</PageTitle>
+
+<h1>Students</h1>
+
+<ErrorBoundary>
+    <ChildContent>
+        @if (_hasError)
+        {
+            <ApiError Message="Unable to load students. Please try again later." />
+        }
+        else if (_students is null)
+        {
+            <LoadingPanel />
+        }
+        else
+        {
+            <DataTable Items="_students">
+                <Header>
+                    <th>Index</th>
+                    <th>First name</th>
+                    <th>Last name</th>
+                    <th>Email</th>
+                    <th>Semester</th>
+                    <th>Observation</th>
+                    <th>Actions</th>
+                </Header>
+                <RowTemplate Context="student">
+                    <td>@student.IndexNumber</td>
+                    <td>@student.FirstName</td>
+                    <td>@student.LastName</td>
+                    <td>@student.Email</td>
+                    <td>@student.Semester</td>
+                    <td>
+                        @if (StateContainer.IsObserved(student.Id))
+                        {
+                            <button class="btn btn-sm btn-warning" @onclick="() => StateContainer.RemoveObserved(student.Id)">Unobserve</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => StateContainer.AddObserved(student)">Observe</button>
+                        }
+                    </td>
+                    <td>
+                        <a class="btn btn-sm btn-info" href="students/@student.Id">Details</a>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        }
+    </ChildContent>
+    <ErrorContent>
+        <div class="alert alert-danger">Something went wrong while rendering the student list.</div>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    private List<StudentDto>? _students;
+    private bool _hasError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _students = await ApiClient.GetStudentsAsync();
+        }
+        catch
+        {
+            _hasError = true;
+        }
+    }
+}

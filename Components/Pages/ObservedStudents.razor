@@ -1,0 +1,49 @@
+@page "/observed"
+@inject Tutorial10.Services.StateContainer StateContainer
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Observed students</PageTitle>
+
+<h1>Observed students</h1>
+
+<ErrorBoundary>
+    <ChildContent>
+        @if (StateContainer.ObservedStudents.Count == 0)
+        {
+            <div class="alert alert-warning">No students are currently observed.</div>
+        }
+        else
+        {
+            <DataTable Items="StateContainer.ObservedStudents">
+                <Header>
+                    <th>Index</th>
+                    <th>Full name</th>
+                    <th>Email</th>
+                    <th>Actions</th>
+                </Header>
+                <RowTemplate Context="student">
+                    <td>@student.IndexNumber</td>
+                    <td>@student.FirstName @student.LastName</td>
+                    <td>@student.Email</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" @onclick="() => RequestObservationRemoval(student.Id)">Remove</button>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        }
+    </ChildContent>
+    <ErrorContent>
+        <div class="alert alert-danger">Something went wrong while rendering observed students.</div>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    private async Task RequestObservationRemoval(int studentId)
+    {
+        var confirmed = await JsRuntime.InvokeAsync<bool>("confirm", "Remove this student from observed?");
+        if (confirmed)
+        {
+            StateContainer.RemoveObserved(studentId);
+        }
+    }
+}

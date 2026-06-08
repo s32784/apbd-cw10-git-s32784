@@ -1,0 +1,9 @@
+<div class="alert alert-danger" role="alert">
+    <h4 class="alert-heading">Error Encountered</h4>
+    <p>@Message</p>
+</div>
+
+@code {
+    [Parameter]
+    public string Message { get; set; } = "Failed to communicate with the remote server API.";
+}
